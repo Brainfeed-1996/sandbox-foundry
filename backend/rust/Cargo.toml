@@ -1,0 +1,51 @@
+[package]
+name = "sandbox-runtime"
+version = "0.1.0"
+edition = "2021"
+authors = ["Sandbox Foundry Team"]
+license = "MIT"
+description = "Runtime d'isolation bas niveau pour charges de travail non fiables"
+
+[dependencies]
+tokio = { version = "1.38", features = ["full", "rt-multi-thread", "macros"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+uuid = { version = "1.10", features = ["v4", "serde"] }
+thiserror = "1.0"
+anyhow = "1.0"
+nix = { version = "0.29", features = ["user", "mount", "caps", "net", "sched", "signal"] }
+cgroups-rs = "0.4"
+procfs = "0.17"
+libc = "0.2"
+cap-ng = "0.4"
+seccompiler = "0.5"
+libbpf-rs = "0.23"
+prometheus = "0.13"
+lazy_static = "1.5"
+once_cell = "1.20"
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing-opentelemetry = "0.24"
+opentelemetry = "0.23"
+opentelemetry-otlp = "0.13"
+axum = "0.7"
+tower = "0.4"
+tower-http = { version = "0.5", features = ["trace", "cors"] }
+jsonwebtoken = "9.3"
+bcrypt = "0.15"
+tempfile = "3.10"
+sha2 = "0.10"
+async-trait = "0.1"
+bytes = "1.6"
+futures = "0.3"
+pin-project = "1.1"
+chrono = { version = "0.4", features = ["serde"] }
+
+[dev-dependencies]
+tokio-test = "0.4"
+criterion = "0.5"
+
+[[bin]]
+name = "sandboxd"
+path = "src/main.rs"

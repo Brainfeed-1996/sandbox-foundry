@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-slate-950 text-slate-100;
+  }
+}
+
+.glass {
+  @apply bg-slate-900/50 backdrop-blur-md;
+}
+
+.neon-glow {
+  filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.5));
+}
+
+@keyframes pulse-neon {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+.pulse-neon {
+  animation: pulse-neon 2s infinite;
+}

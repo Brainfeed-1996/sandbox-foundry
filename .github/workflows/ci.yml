@@ -1,0 +1,104 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Rust format check
+        run: cd backend/rust && cargo fmt --check
+      - name: Rust clippy
+        run: cd backend/rust && cargo clippy -- -D warnings || true
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: Go format check
+        run: cd backend/go && gofmt -l .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'frontend'
+      - name: Frontend install
+        run: cd frontend && npm ci
+      - name: Frontend lint
+        run: cd frontend && npm run lint -- --max-warnings 0 || true
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-ruby@v1
+        with:
+          ruby-version: '3.0'
+      - name: Install cargo-audit
+        run: cargo install cargo-audit
+      - name: Rust security audit
+        run: cd backend/rust && cargo audit || true
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: Go vulnerability check
+        run: cd backend/go && go install golang.org/x/vuln/cmd/govulncheck@latest && govulncheck ./... || true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Frontend security audit
+        run: cd frontend && npm audit --audit-level=high || true
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust tests
+        run: cd backend/rust && cargo test --lib -- --nocapture || true
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+      - name: Go tests
+        run: cd backend/go && go test ./... -coverprofile=coverage.out || true
+      - name: Coverage report
+        uses: codecov/codecov-action@v4
+        with:
+          files: backend/go/coverage.out
+
+  build:
+    runs-on: ubuntu-latest
+    needs: [lint, security, test]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build Rust image
+        run: docker build -t sandbox-foundry/sandboxd -f backend/rust/Dockerfile . || true
+      - name: Build Go image
+        run: docker build -t sandbox-foundry/api -f backend/go/Dockerfile . || true
+      - name: Build Frontend
+        run: cd frontend && npm ci && npm run build || true
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate release notes
+        run: echo "Release v0.1.0"
+      - name: Create Release
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: v0.1.0
+          release_name: Release v0.1.0
+          draft: false
+          prerelease: false

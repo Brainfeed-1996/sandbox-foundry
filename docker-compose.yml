@@ -1,0 +1,79 @@
+version: '3.8'
+
+services:
+  sandboxd:
+    build:
+      context: ./backend/rust
+      dockerfile: Dockerfile
+    privileged: true
+    pid: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:ro
+      - /tmp/sandbox-data:/var/lib/sandbox
+    environment:
+      - RUST_LOG=info
+      - RUST_BACKTRACE=1
+    ports:
+      - "8081:8080"
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend/go
+      dockerfile: Dockerfile
+    depends_on:
+      - sandboxd
+      - prometheus
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    environment:
+      - VITE_API_URL=http://localhost:8080
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--storage.tsdb.retention.time=24h'
+      - '--web.enable-lifecycle'
+
+  grafana:
+    image: grafana/grafana-enterprise:10.4.0
+    ports:
+      - "3001:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.100.0
+    ports:
+      - "4317:4317"
+    volumes:
+      - ./monitoring/otel-collector.yml:/etc/otel-collector-config.yml
+    command:
+      - --config=/etc/otel-collector-config.yml
+
+volumes:
+  prometheus_data:
+  grafana_data:
